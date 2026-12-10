@@ -1,16 +1,48 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { cloudStore } from './cloud';
 import { Reports } from './Reports';
+import { SignIn } from './SignIn';
+import { clearLocal, readLocal, type Change } from './store';
+import { supabase } from './supabase';
 import { Tracker } from './Tracker';
-import { localStore, type Change } from './store';
 import { expiredEntries } from './time';
 import type { Data } from './types';
 
 export function App() {
-  const store = useMemo(localStore, []);
+  // undefined while checking for a saved sign-in, null when signed out.
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (session === undefined) return <main><p>Loading…</p></main>;
+  if (!session) return <SignIn />;
+  return <Main key={session.user.id} userId={session.user.id} email={session.user.email} />;
+}
+
+function Main({ userId, email }: { userId: string; email?: string }) {
+  const store = useMemo(() => cloudStore(userId), [userId]);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'track' | 'reports'>('track');
   const [now, setNow] = useState(Date.now());
+  // Time recorded in this browser before accounts existed.
+  const [localData, setLocalData] = useState(() => {
+    const saved = readLocal();
+    return saved.projects.length ? saved : null;
+  });
+  const [uploading, setUploading] = useState(false);
+
+  const upload = () => {
+    setUploading(true);
+    store.apply(localData!)
+      .then(() => { clearLocal(); setLocalData(null); })
+      .catch((e: Error) => setError(`Upload failed: ${e.message}`))
+      .finally(() => setUploading(false));
+  };
 
   useEffect(() => store.subscribe(setData, (e) => setError(e.message)), [store]);
 
@@ -41,11 +73,20 @@ export function App() {
           <button aria-pressed={tab === 'track'} onClick={() => setTab('track')}>Track</button>
           <button aria-pressed={tab === 'reports'} onClick={() => setTab('reports')}>Reports</button>
         </nav>
-        <span className="account">Saved in this browser</span>
+        <div className="account">
+          <span>{email}</span>
+          <button className="ghost" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
       </header>
       <main>
         {error && <p className="error card" role="alert">{error}</p>}
-        {!data ? <p>Loading…</p>
+        {data && localData && (
+          <div className="card row">
+            <span className="grow">This browser has time data that isn't in your account yet.</span>
+            <button className="primary" disabled={uploading} onClick={upload}>Upload it to my account</button>
+          </div>
+        )}
+        {!data ? !error && <p>Loading…</p>
           : tab === 'track' ? <Tracker data={data} now={now} apply={apply} />
           : <Reports data={data} now={now} />}
       </main>

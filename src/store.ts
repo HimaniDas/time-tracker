@@ -37,31 +37,3 @@ export function readLocal(): Data {
 export function clearLocal(): void {
   localStorage.removeItem(KEY);
 }
-
-export function localStore(): Store {
-  const listeners = new Set<(d: Data) => void>();
-  return {
-    subscribe(onData, onError) {
-      const emit = () => {
-        try {
-          onData(readLocal());
-        } catch (e) {
-          onError(e as Error);
-        }
-      };
-      // Keeps two open tabs in step.
-      window.addEventListener('storage', emit);
-      listeners.add(onData);
-      emit();
-      return () => {
-        window.removeEventListener('storage', emit);
-        listeners.delete(onData);
-      };
-    },
-    async apply(change) {
-      const next = applyChange(readLocal(), change);
-      localStorage.setItem(KEY, JSON.stringify(next));
-      listeners.forEach((l) => l(next));
-    },
-  };
-}

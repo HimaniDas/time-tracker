@@ -11,12 +11,21 @@ A personal time tracker for working across several projects.
 - Reports for this week, this month, 6 months, 12 months or a custom range
 - Charts of hours per project and over time
 - CSV export
-- No account or setup: data is saved in your browser
+- Sign in with email and password; your data follows you to any device
 - Keeps 12 months of history; older entries are deleted automatically
 
 ## Your data
 
-Everything is stored in the browser you use. It is not synced between devices, and clearing the browser's site data deletes it. Export a CSV from Reports to keep a copy.
+Accounts and data are stored in [Supabase](https://supabase.com). Everyone shares one database, and Row Level Security lets each person see only their own data. The project owner can see all of it in the Supabase dashboard.
+
+## Database setup (owner, once)
+
+1. Create a Supabase project.
+2. In **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+3. In **Authentication → Sign In / Providers → Email**, turn off **Confirm email** and save.
+4. Put the project URL and publishable key in [`src/supabase.ts`](src/supabase.ts).
+
+Free Supabase projects pause after about a week without activity; restart them from the dashboard.
 
 ## Development
 
@@ -35,4 +44,4 @@ npm run build   # production build in dist/
 
 ## Tech
 
-React, TypeScript, Vite and Vitest.
+React, TypeScript, Vite, Vitest and Supabase.
