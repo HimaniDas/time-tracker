@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { cloudStore } from './cloud';
+import { Logo } from './Logo';
 import { Reports } from './Reports';
 import { SignIn } from './SignIn';
 import { LAST_SEEN_KEY, clearLocal, readLocal, type Change } from './store';
@@ -95,7 +96,7 @@ function Main({ userId, email }: { userId: string; email?: string }) {
   return (
     <>
       <header className="topbar">
-        <div className="brand"><span className="logo" aria-hidden="true">⏱️</span><h1>Time Tracker</h1></div>
+        <div className="brand"><Logo /><h1>Time Tracker</h1></div>
         <nav className="tabs">
           <button aria-pressed={tab === 'track'} onClick={() => setTab('track')}>Track</button>
           <button aria-pressed={tab === 'reports'} onClick={() => setTab('reports')}>Reports</button>

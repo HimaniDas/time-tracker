@@ -1,4 +1,4 @@
-# ⏱️ Time Tracker
+# <img src="public/favicon.svg" width="32" height="32" alt=""> Time Tracker
 
 A free time tracker for working across several projects. Sign in and your hours follow you to any device.
 

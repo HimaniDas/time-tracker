@@ -25,7 +25,8 @@ h2 { font-size: 16px; margin: 0 0 14px; letter-spacing: -0.01em; }
 
 .topbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 12px max(16px, calc((100% - 848px) / 2)); background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; gap: 10px; align-items: center; }
-.logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.logo { display: block; flex-shrink: 0; filter: drop-shadow(0 4px 10px rgba(99,102,241,0.35)); }
+.signin .logo { margin: 0 auto 14px; }
 .tabs { display: flex; gap: 4px; padding: 4px; background: var(--soft); border-radius: 11px; }
 .tabs button { border-color: transparent; background: transparent; padding: 5px 16px; }
 .account { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }

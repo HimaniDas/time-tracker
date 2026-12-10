@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Logo } from './Logo';
 import { supabase } from './supabase';
 
 export function SignIn() {
@@ -16,7 +17,8 @@ export function SignIn() {
 
   return (
     <main className="signin card">
-      <h1>⏱️ Time Tracker</h1>
+      <Logo size={64} />
+      <h1>Time Tracker</h1>
       <p className="muted">Sign in to see your projects and hours.</p>
       <button className="google" onClick={signInWithGoogle}>
         <GoogleLogo />Continue with Google
