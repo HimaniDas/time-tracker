@@ -43,7 +43,7 @@ export function Reports({ data, now }: { data: Data; now: number }) {
 
   return (
     <>
-      <div className="row filters">
+      <div className="row filters" role="group" aria-label="Report period">
         {RANGES.map(([k, label]) => (
           <button key={k} aria-pressed={key === k} onClick={() => setKey(k)}>{label}</button>
         ))}
@@ -57,8 +57,8 @@ export function Reports({ data, now }: { data: Data; now: number }) {
       </div>
       {!valid && <p className="error" role="alert">Choose a start date on or before the end date, within the last 12 months.</p>}
 
-      <section className="card">
-        <div className="muted">Total time</div>
+      <section className="card total">
+        <div className="muted small">Total time</div>
         <div className="hero">{formatDuration(total)}</div>
       </section>
 

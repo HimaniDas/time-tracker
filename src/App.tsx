@@ -35,13 +35,13 @@ export function App() {
 
   return (
     <>
-      <header>
-        <h1>⏱️ Time Tracker</h1>
-        <nav>
+      <header className="topbar">
+        <div className="brand"><span className="logo" aria-hidden="true">⏱️</span><h1>Time Tracker</h1></div>
+        <nav className="tabs">
           <button aria-pressed={tab === 'track'} onClick={() => setTab('track')}>Track</button>
           <button aria-pressed={tab === 'reports'} onClick={() => setTab('reports')}>Reports</button>
         </nav>
-        <span className="account muted">Saved in this browser only</span>
+        <span className="account">Saved in this browser</span>
       </header>
       <main>
         {error && <p className="error card" role="alert">{error}</p>}

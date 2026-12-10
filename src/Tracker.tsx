@@ -58,11 +58,14 @@ export function Tracker({ data, now, apply }: Props) {
         <RunningTimer key={e.id} entry={e} project={byId.get(e.projectId)} now={now} save={(entry) => apply({ entries: [entry] })} />
       ))}
 
+      <div className="stats">
+        <Stat label="Today" value={formatDuration(sum(today))} />
+        <Stat label="This week" value={formatDuration(sum(week))} />
+        <Stat label="Active projects" value={String(active.length)} />
+      </div>
+
       <section className="card">
-        <div className="row spread">
-          <h2>Projects</h2>
-          <span className="muted">Today {formatDuration(sum(today))} · This week {formatDuration(sum(week))}</span>
-        </div>
+        <h2>Projects</h2>
         {active.length === 0 && <p className="muted">Add your first project below, then press Start.</p>}
         <ul className="list">
           {active.map((p) => (
@@ -72,14 +75,14 @@ export function Tracker({ data, now, apply }: Props) {
               {running.some((e) => e.projectId === p.id)
                 ? <button onClick={() => apply({ entries: stopped() })}>Stop</button>
                 : <button className="primary" onClick={() => start(p.id)}>Start</button>}
-              <button onClick={() => rename(p)}>Rename</button>
-              <button onClick={() => apply({ projects: [{ ...p, archived: true }], entries: stopped().filter((e) => e.projectId === p.id) })}>Archive</button>
+              <button className="ghost" onClick={() => rename(p)}>Rename</button>
+              <button className="ghost" onClick={() => apply({ projects: [{ ...p, archived: true }], entries: stopped().filter((e) => e.projectId === p.id) })}>Archive</button>
             </li>
           ))}
         </ul>
         <form className="row" onSubmit={addProject}>
           <input className="grow" aria-label="New project name" placeholder="New project name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          <button>Add project</button>
+          <button className="primary">Add project</button>
         </form>
         {archived.length > 0 && (
           <details>
@@ -125,8 +128,8 @@ export function Tracker({ data, now, apply }: Props) {
                 {new Date(e.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {toTimeInput(e.start)}–{toTimeInput(e.end!)}
               </span>
               <strong className="num">{formatDuration(e.end! - e.start)}</strong>
-              <button onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
-              <button className="danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] })}>Delete</button>
+              <button className="ghost" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+              <button className="ghost danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] })}>Delete</button>
             </li>
           ))}
         </ul>
@@ -166,6 +169,15 @@ function RunningTimer({ entry, project, now, save }: { entry: Entry; project?: P
       />
       <button className="primary" onClick={() => save({ ...entry, note, end: Date.now() })}>Stop</button>
     </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="card stat">
+      <span className="muted small">{label}</span>
+      <strong>{value}</strong>
+    </div>
   );
 }
 
