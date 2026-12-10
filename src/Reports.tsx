@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { colorVar } from './colors';
+import { Delta } from './Delta';
 import {
   HOUR, addDays, bucketSize, buckets, formatDuration, fromInputs, presetRange,
-  retentionCutoff, toCsv, toDateInput, totalsByProject, type BucketSize, type Range, type RangeKey,
+  previousRange, toCsv, toDateInput, totalsByProject, type BucketSize, type Range, type RangeKey,
 } from './time';
 import type { Data, Project } from './types';
 
@@ -16,9 +17,8 @@ export function Reports({ data, now }: { data: Data; now: number }) {
   const [from, setFrom] = useState(toDateInput(presetRange('month', now).from));
   const [to, setTo] = useState(toDateInput(now));
 
-  // Data only goes back 12 months, so a custom range never starts earlier than that.
   const custom = {
-    from: Math.max(fromInputs(from, '00:00'), retentionCutoff(now)),
+    from: fromInputs(from, '00:00'),
     to: addDays(fromInputs(to, '00:00'), 1),
   };
   const valid = key !== 'custom' || custom.from < custom.to;
@@ -30,6 +30,13 @@ export function Reports({ data, now }: { data: Data; now: number }) {
     .filter((p) => totals.has(p.id))
     .sort((a, b) => totals.get(b.id)! - totals.get(a.id)!);
   const max = Math.max(1, ...totals.values());
+  const before = totalsByProject(data.entries, valid ? previousRange(key, range, now) : range, now);
+  const beforeTotal = [...before.values()].reduce((a, b) => a + b, 0);
+  const days = Math.round((range.to - range.from) / (24 * HOUR));
+  const compareLabel = {
+    week: 'last week', month: 'the same days last month', '6months': 'the 6 months before',
+    '12months': 'the 12 months before', custom: `the ${days} days before`,
+  }[key];
 
   const download = () => {
     // The byte order mark makes Excel read the file as UTF-8.
@@ -55,11 +62,16 @@ export function Reports({ data, now }: { data: Data; now: number }) {
         )}
         <button className="push" onClick={download} disabled={total === 0}>Export CSV</button>
       </div>
-      {!valid && <p className="error" role="alert">Choose a start date on or before the end date, within the last 12 months.</p>}
+      {!valid && <p className="error" role="alert">Choose a start date on or before the end date.</p>}
 
       <section className="card total">
         <div className="muted small">Total time</div>
         <div className="hero">{formatDuration(total)}</div>
+        {valid && (total > 0 || beforeTotal > 0) && (
+          <div className="small">
+            <Delta current={total} previous={beforeTotal} label={compareLabel} /> <span className="muted">({formatDuration(beforeTotal)})</span>
+          </div>
+        )}
       </section>
 
       {total === 0 ? <p className="muted">No time recorded in this period.</p> : (
@@ -76,6 +88,9 @@ export function Reports({ data, now }: { data: Data; now: number }) {
                     </td>
                     <td className="num">{formatDuration(totals.get(p.id)!)}</td>
                     <td className="num muted">{Math.round((totals.get(p.id)! / total) * 100)}%</td>
+                    <td className="num small" title={`Compared with ${compareLabel}`}>
+                      <Delta current={totals.get(p.id)!} previous={before.get(p.id) ?? 0} label="before" />
+                    </td>
                   </tr>
                 ))}
               </tbody>

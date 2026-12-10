@@ -3,10 +3,10 @@ import type { Session } from '@supabase/supabase-js';
 import { cloudStore } from './cloud';
 import { Reports } from './Reports';
 import { SignIn } from './SignIn';
-import { clearLocal, readLocal, type Change } from './store';
+import { LAST_SEEN_KEY, clearLocal, readLocal, type Change } from './store';
 import { supabase } from './supabase';
 import { Tracker } from './Tracker';
-import { expiredEntries } from './time';
+import { formatClock } from './time';
 import type { Data } from './types';
 
 export function App() {
@@ -58,12 +58,29 @@ function Main({ userId, email }: { userId: string; email?: string }) {
     return () => clearInterval(id);
   }, [running?.id]);
 
-  // Retention: drop entries older than 12 months.
+  // Shows the running timer in the browser tab, so it is visible from other tabs.
+  const runningName = running && data?.projects.find((p) => p.id === running.projectId)?.name;
   useEffect(() => {
-    if (!data) return;
-    const old = expiredEntries(data.entries, Date.now());
-    if (old.length) apply({ deleteEntries: old.map((e) => e.id) });
-  }, [data]);
+    document.title = running ? `⏱ ${formatClock(now - running.start)} · ${runningName ?? 'Timer'}` : 'Time Tracker';
+  }, [now, running?.start, runningName]);
+  useEffect(() => () => { document.title = 'Time Tracker'; }, []);
+
+  // Remembers when the app was last left, to suggest a stop time for a forgotten timer.
+  useEffect(() => {
+    const mark = () => {
+      if (document.visibilityState === 'hidden') localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+    };
+    document.addEventListener('visibilitychange', mark);
+    return () => document.removeEventListener('visibilitychange', mark);
+  }, []);
+
+  const deleteAccount = async () => {
+    const answer = window.prompt('This permanently deletes your account and all your projects and time entries. Type DELETE to confirm.');
+    if (answer?.trim().toUpperCase() !== 'DELETE') return;
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) return setError(`Could not delete your account: ${error.message}`);
+    await supabase.auth.signOut({ scope: 'local' });
+  };
 
   return (
     <>
@@ -89,6 +106,10 @@ function Main({ userId, email }: { userId: string; email?: string }) {
         {!data ? !error && <p>Loading…</p>
           : tab === 'track' ? <Tracker data={data} now={now} apply={apply} />
           : <Reports data={data} now={now} />}
+        <footer className="footer small muted">
+          <a href="./privacy.html">Privacy policy</a>
+          <button className="link" onClick={deleteAccount}>Delete my account</button>
+        </footer>
       </main>
     </>
   );

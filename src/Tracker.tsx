@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { colorVar } from './colors';
-import type { Change } from './store';
+import { Delta } from './Delta';
+import { LAST_SEEN_KEY, type Change } from './store';
 import {
-  addDays, formatClock, formatDuration, manualSpan, retentionCutoff, startOfDay,
-  startOfWeek, toDateInput, toTimeInput, totalsByProject,
+  HOUR, addDays, formatClock, formatDuration, fromInputs, manualSpan, startOfDay,
+  startOfWeek, toDateInput, toDatetimeInput, toTimeInput, totalsByProject,
 } from './time';
 import type { Data, Entry, Project } from './types';
+
+/** A timer running longer than this was probably forgotten. */
+const LONG_RUN = 8 * HOUR;
 
 interface Props { data: Data; now: number; apply: (c: Change) => void }
 
@@ -23,26 +27,40 @@ export function Tracker({ data, now, apply }: Props) {
   const today = totalsByProject(data.entries, { from: startOfDay(now), to: tomorrow }, now);
   const week = totalsByProject(data.entries, { from: startOfWeek(now), to: tomorrow }, now);
   const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  // Last week up to the same moment, so a half-finished week compares fairly.
+  const lastWeek = sum(totalsByProject(data.entries, { from: addDays(startOfWeek(now), -7), to: addDays(now, -7) }, now));
   const history = data.entries.filter((e) => e.end !== null).sort((a, b) => b.start - a.start);
 
   const stopped = () => running.map((e) => ({ ...e, end: Date.now() }));
 
   // Only one timer runs at a time: starting a project stops the current one.
-  const start = (projectId: string) =>
-    apply({ entries: [...stopped(), { id: crypto.randomUUID(), projectId, start: Date.now(), end: null, note: '' }] });
+  const start = (projectId: string, note = '') =>
+    apply({ entries: [...stopped(), { id: crypto.randomUUID(), projectId, start: Date.now(), end: null, note }] });
 
   const addProject = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     const used = new Set(data.projects.map((p) => p.color));
     const color = [0, 1, 2, 3, 4, 5, 6, 7].find((c) => !used.has(c)) ?? 8;
-    apply({ projects: [{ id: crypto.randomUUID(), name: name.trim(), color, archived: false }] });
+    apply({ projects: [{ id: crypto.randomUUID(), name: name.trim(), color, archived: false, weeklyGoal: null }] });
     setName('');
   };
 
   const rename = (p: Project) => {
     const next = window.prompt('Project name', p.name)?.trim();
     if (next) apply({ projects: [{ ...p, name: next }] });
+  };
+
+  const setGoal = (p: Project) => {
+    const current = p.weeklyGoal ? String(+(p.weeklyGoal / 60).toFixed(2)) : '';
+    const input = window.prompt(`Weekly goal for "${p.name}", in hours. Leave empty to remove it.`, current);
+    if (input === null) return;
+    const hours = Number(input.trim().replace(',', '.'));
+    if (input.trim() && !(hours > 0 && hours <= 168)) {
+      window.alert('Enter a number of hours between 0 and 168.');
+      return;
+    }
+    apply({ projects: [{ ...p, weeklyGoal: input.trim() ? Math.round(hours * 60) : null }] });
   };
 
   const remove = (p: Project) => {
@@ -55,12 +73,21 @@ export function Tracker({ data, now, apply }: Props) {
   return (
     <>
       {running.map((e) => (
-        <RunningTimer key={e.id} entry={e} project={byId.get(e.projectId)} now={now} save={(entry) => apply({ entries: [entry] })} />
+        <RunningTimer
+          key={e.id}
+          entry={e}
+          project={byId.get(e.projectId)}
+          now={now}
+          save={(entry) => apply({ entries: [entry] })}
+          discard={() => window.confirm('Discard this timer? Its time will not be saved.') && apply({ deleteEntries: [e.id] })}
+        />
       ))}
 
       <div className="stats">
         <Stat label="Today" value={formatDuration(sum(today))} />
-        <Stat label="This week" value={formatDuration(sum(week))} />
+        <Stat label="This week" value={formatDuration(sum(week))}>
+          <Delta current={sum(week)} previous={lastWeek} label="last week" />
+        </Stat>
         <Stat label="Active projects" value={String(active.length)} />
       </div>
 
@@ -70,12 +97,16 @@ export function Tracker({ data, now, apply }: Props) {
         <ul className="list">
           {active.map((p) => (
             <li key={p.id}>
-              <span className="grow"><Dot project={p} />{p.name}</span>
+              <span className="grow">
+                <Dot project={p} />{p.name}
+                {p.weeklyGoal ? <Goal done={week.get(p.id) ?? 0} goal={p.weeklyGoal * 60_000} color={colorVar(p.color)} /> : null}
+              </span>
               <span className="muted num">{formatDuration(today.get(p.id) ?? 0)} today · {formatDuration(week.get(p.id) ?? 0)} week</span>
               {running.some((e) => e.projectId === p.id)
                 ? <button onClick={() => apply({ entries: stopped() })}>Stop</button>
                 : <button className="primary" onClick={() => start(p.id)}>Start</button>}
               <button className="ghost" onClick={() => rename(p)}>Rename</button>
+              <button className="ghost" onClick={() => setGoal(p)}>Goal</button>
               <button className="ghost" onClick={() => apply({ projects: [{ ...p, archived: true }], entries: stopped().filter((e) => e.projectId === p.id) })}>Archive</button>
             </li>
           ))}
@@ -118,30 +149,53 @@ export function Tracker({ data, now, apply }: Props) {
         <h2>History</h2>
         {history.length === 0 && <p className="muted">No entries yet.</p>}
         <ul className="list">
-          {history.slice(0, shown).map((e) => (
-            <li key={e.id}>
-              <span className="grow">
-                <Dot project={byId.get(e.projectId)} />{byId.get(e.projectId)?.name ?? 'Deleted project'}
-                {e.note && <span className="note">{e.note}</span>}
-              </span>
-              <span className="muted num">
-                {new Date(e.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {toTimeInput(e.start)}–{toTimeInput(e.end!)}
-              </span>
-              <strong className="num">{formatDuration(e.end! - e.start)}</strong>
-              <button className="ghost" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
-              <button className="ghost danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] })}>Delete</button>
-            </li>
-          ))}
+          {history.slice(0, shown).map((e) => {
+            const project = byId.get(e.projectId);
+            return (
+              <li key={e.id}>
+                <span className="grow">
+                  <Dot project={project} />{project?.name ?? 'Deleted project'}
+                  {e.note && <span className="note">{e.note}</span>}
+                </span>
+                <span className="muted num">
+                  {new Date(e.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {toTimeInput(e.start)}–{toTimeInput(e.end!)}
+                </span>
+                <strong className="num">{formatDuration(e.end! - e.start)}</strong>
+                {project && !project.archived && (
+                  <button className="ghost" title="Start a new timer with the same project and note" onClick={() => start(e.projectId, e.note)}>▶ Continue</button>
+                )}
+                <button className="ghost" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                <button className="ghost danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] })}>Delete</button>
+              </li>
+            );
+          })}
         </ul>
         {history.length > shown && <button onClick={() => setShown(shown + 50)}>Show more</button>}
-        <p className="muted small">Entries older than 12 months are deleted automatically. Export a CSV from Reports to keep a copy.</p>
       </section>
     </>
   );
 }
 
-function RunningTimer({ entry, project, now, save }: { entry: Entry; project?: Project; now: number; save: (e: Entry) => void }) {
+interface TimerProps {
+  entry: Entry;
+  project?: Project;
+  now: number;
+  save: (e: Entry) => void;
+  discard: () => void;
+}
+
+function RunningTimer({ entry, project, now, save, discard }: TimerProps) {
   const [note, setNote] = useState(entry.note);
+  const [startText, setStartText] = useState(toTimeInput(entry.start));
+  const [kept, setKept] = useState(false);
+  const [stopAt, setStopAt] = useState(() => {
+    // Best guess for when work stopped: when this app was last left, or an hour in.
+    const seen = Number(localStorage.getItem(LAST_SEEN_KEY));
+    const guess = seen > entry.start && seen < Date.now() ? seen : entry.start + HOUR;
+    return toDatetimeInput(Math.min(guess, Date.now()));
+  });
+  const [problem, setProblem] = useState('');
+
   const saveNote = () => {
     if (note !== entry.note) save({ ...entry, note });
   };
@@ -152,6 +206,25 @@ function RunningTimer({ entry, project, now, save }: { entry: Entry; project?: P
     return () => clearTimeout(id);
   }, [note, entry.note]);
 
+  useEffect(() => setStartText(toTimeInput(entry.start)), [entry.start]);
+
+  // "I started 10 minutes ago": a start time later than now means yesterday.
+  const saveStart = () => {
+    if (!startText || startText === toTimeInput(entry.start)) return;
+    let start = fromInputs(toDateInput(Date.now()), startText);
+    if (start > Date.now()) start = addDays(start, -1);
+    save({ ...entry, note, start });
+  };
+
+  const stopEarlier = () => {
+    const end = new Date(stopAt).getTime();
+    if (!(end > entry.start && end <= Date.now())) {
+      setProblem('Choose a time after the timer started and not in the future.');
+      return;
+    }
+    save({ ...entry, note, end });
+  };
+
   return (
     <section className="card timer">
       <div>
@@ -159,7 +232,19 @@ function RunningTimer({ entry, project, now, save }: { entry: Entry; project?: P
         <strong>{project?.name ?? 'Deleted project'}</strong>
       </div>
       <div className="clock">{formatClock(now - entry.start)}</div>
+      <label className="started">
+        Started
+        <input
+          type="time"
+          aria-label="Start time"
+          value={startText}
+          onChange={(e) => setStartText(e.target.value)}
+          onBlur={saveStart}
+          onKeyDown={(e) => e.key === 'Enter' && saveStart()}
+        />
+      </label>
       <input
+        className="timer-note"
         aria-label="Note for the running timer"
         placeholder="What are you working on?"
         value={note}
@@ -168,15 +253,46 @@ function RunningTimer({ entry, project, now, save }: { entry: Entry; project?: P
         onBlur={saveNote}
       />
       <button className="primary" onClick={() => save({ ...entry, note, end: Date.now() })}>Stop</button>
+
+      {!kept && now - entry.start > LONG_RUN && (
+        <div className="forgot" role="alert">
+          <strong>Did you forget to stop this timer? It has been running for {formatDuration(now - entry.start)}.</strong>
+          <div className="row">
+            <label className="row">
+              Stop it at
+              <input type="datetime-local" value={stopAt} onChange={(e) => setStopAt(e.target.value)} />
+            </label>
+            <button onClick={stopEarlier}>Stop at this time</button>
+            <button onClick={discard}>Discard</button>
+            <button onClick={() => setKept(true)}>Keep it running</button>
+          </div>
+          {problem && <p>{problem}</p>}
+        </div>
+      )}
     </section>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Goal({ done, goal, color }: { done: number; goal: number; color: string }) {
+  const pct = Math.min(100, (done / goal) * 100);
+  return (
+    <span className="goal">
+      <span className="goal-bar" role="progressbar" aria-label="Weekly goal" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <span style={{ width: `${pct}%`, background: color }} />
+      </span>
+      <span className="muted small num">
+        {done >= goal ? '✓ Goal reached · ' : ''}{formatDuration(done)} of {formatDuration(goal)} this week
+      </span>
+    </span>
+  );
+}
+
+function Stat({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
     <div className="card stat">
       <span className="muted small">{label}</span>
       <strong>{value}</strong>
+      {children}
     </div>
   );
 }
@@ -210,7 +326,6 @@ function EntryForm({ entry, projects, now, onSave, onCancel }: FormProps) {
     const span = unchanged ? { start: entry.start, end: entry.end! } : manualSpan(date, from, to);
     if (!selected) return setError('Choose a project.');
     if (!span) return setError('Enter a date, and start and end times that differ.');
-    if (span.end < retentionCutoff(Date.now())) return setError('That date is more than 12 months ago.');
     if (span.end > Date.now()) return setError('That time is in the future.');
     setError('');
     onSave({ id: entry?.id ?? crypto.randomUUID(), projectId: selected, note: note.trim(), ...span });

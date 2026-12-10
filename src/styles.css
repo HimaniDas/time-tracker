@@ -110,3 +110,25 @@ thead th { color: var(--muted); border-bottom: 1px solid var(--grid); }
   .list .grow, .list .muted.num { flex: 1 1 100%; }
   .list strong.num { margin-right: auto; }
 }
+
+/* Running timer: start time and forgotten-timer check */
+.timer .timer-note { flex: 1; min-width: 180px; }
+.started { display: flex; gap: 6px; align-items: center; font-size: 13px; color: rgba(255,255,255,0.85); }
+.started input { padding: 4px 8px; }
+.forgot { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: rgba(255,255,255,0.14); }
+.forgot p { margin: 0; }
+.forgot button { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); color: #fff; }
+.forgot input { padding: 5px 8px; }
+
+/* Weekly goals and comparisons */
+.goal { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 6px 0 0 20px; }
+.goal-bar { display: block; width: 140px; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+.goal-bar span { display: block; height: 100%; border-radius: 3px; }
+.delta { font-size: 13px; white-space: nowrap; }
+.delta.up { color: var(--series-6); }
+.delta.down { color: var(--series-2); }
+
+.footer { display: flex; gap: 16px; justify-content: center; margin-top: 24px; }
+.footer a { color: inherit; }
+button.link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
+button.link:hover { background: none; color: var(--danger); }

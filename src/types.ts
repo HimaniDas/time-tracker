@@ -4,6 +4,8 @@ export interface Project {
   /** Colour slot 0-7. 8 means "no colour left" and renders grey. */
   color: number;
   archived: boolean;
+  /** Weekly target in minutes. null for none; undefined if the database has no goal column yet. */
+  weeklyGoal?: number | null;
 }
 
 export interface Entry {

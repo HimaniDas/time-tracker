@@ -14,6 +14,8 @@ export interface Store {
 }
 
 const KEY = 'time-tracker-data';
+/** When this app was last left, as a guess for when work stopped. */
+export const LAST_SEEN_KEY = 'time-tracker-last-seen';
 
 function merge<T extends { id: string }>(items: T[], put: T[] = [], remove: string[] = []): T[] {
   const map = new Map(items.map((i) => [i.id, i]));

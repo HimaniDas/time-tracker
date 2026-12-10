@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HOUR, bucketSize, buckets, expiredEntries, formatDuration, manualSpan,
-  presetRange, toCsv, totalsByProject,
+  HOUR, addMonths, bucketSize, buckets, formatDuration, manualSpan,
+  presetRange, previousRange, toCsv, totalsByProject,
 } from './time';
 import type { Entry } from './types';
 
@@ -46,12 +46,32 @@ describe('ranges', () => {
   });
 });
 
-describe('retention', () => {
-  it('expires only finished entries older than 12 months', () => {
-    const old = entry(at(2025, 1, 1, 9), at(2025, 1, 1, 10));
-    const recent = entry(at(2025, 6, 1, 9), at(2025, 6, 1, 10));
-    const running = entry(at(2024, 1, 1), null);
-    expect(expiredEntries([old, recent, running], at(2026, 3, 1))).toEqual([old]);
+describe('comparisons', () => {
+  it('compares this week so far with last week up to the same moment', () => {
+    const now = at(2026, 3, 4, 15); // Wednesday afternoon
+    const prev = previousRange('week', presetRange('week', now), now);
+    expect(prev).toEqual({ from: at(2026, 2, 23), to: at(2026, 2, 25, 15) });
+  });
+
+  it('compares this month so far with the same days last month', () => {
+    const now = at(2026, 3, 10, 12);
+    const prev = previousRange('month', presetRange('month', now), now);
+    expect(prev).toEqual({ from: at(2026, 2, 1), to: at(2026, 2, 10, 12) });
+  });
+
+  it('stops at the end of a shorter previous month', () => {
+    const now = at(2026, 3, 31, 12);
+    const prev = previousRange('month', presetRange('month', now), now);
+    expect(prev).toEqual({ from: at(2026, 2, 1), to: at(2026, 2, 28, 12) });
+  });
+
+  it('compares a custom range with the same number of days before it', () => {
+    const r = { from: at(2026, 1, 11), to: at(2026, 1, 21) };
+    expect(previousRange('custom', r, at(2026, 6, 1))).toEqual({ from: at(2026, 1, 1), to: at(2026, 1, 11) });
+  });
+
+  it('clamps to the end of shorter months', () => {
+    expect(addMonths(at(2026, 3, 31), -1)).toBe(at(2026, 2, 28));
   });
 });
 

@@ -1,7 +1,6 @@
 import type { Entry, Project } from './types';
 
 export const HOUR = 3_600_000;
-export const RETENTION_MONTHS = 12;
 
 export type RangeKey = 'week' | 'month' | '6months' | '12months' | 'custom';
 export interface Range { from: number; to: number }
@@ -31,11 +30,35 @@ export function startOfMonth(t: number, offset = 0): number {
   return new Date(d.getFullYear(), d.getMonth() + offset, 1).getTime();
 }
 
+/** Same day of the month, months later or earlier; clamped to the month's last day. */
+export function addMonths(t: number, months: number): number {
+  const d = new Date(t);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d.getTime();
+}
+
 export function presetRange(key: Exclude<RangeKey, 'custom'>, now: number): Range {
   const to = addDays(startOfDay(now), 1);
   if (key === 'week') return { from: startOfWeek(now), to };
   if (key === 'month') return { from: startOfMonth(now), to };
   return { from: startOfMonth(now, key === '6months' ? -5 : -11), to };
+}
+
+/**
+ * The period just before a range, for comparisons. A period still in progress is
+ * compared with the same stretch of the previous one: this week so far against
+ * last week up to the same moment.
+ */
+export function previousRange(key: RangeKey, r: Range, now: number): Range {
+  const end = Math.min(r.to, now);
+  if (key === 'week') return { from: addDays(r.from, -7), to: addDays(end, -7) };
+  const months = { month: 1, '6months': 6, '12months': 12, custom: 0 }[key];
+  if (months) return { from: addMonths(r.from, -months), to: Math.min(addMonths(end, -months), r.from) };
+  const days = Math.round((r.to - r.from) / (24 * HOUR));
+  return { from: addDays(r.from, -days), to: r.from };
 }
 
 /** Milliseconds of an entry that fall inside the range. */
@@ -73,18 +96,6 @@ export function buckets(r: Range, size: BucketSize): Range[] {
   return out;
 }
 
-export function retentionCutoff(now: number): number {
-  const d = new Date(now);
-  d.setMonth(d.getMonth() - RETENTION_MONTHS);
-  return startOfDay(d.getTime());
-}
-
-/** Finished entries that ended before the retention window. */
-export function expiredEntries(entries: Entry[], now: number): Entry[] {
-  const cutoff = retentionCutoff(now);
-  return entries.filter((e) => e.end !== null && e.end < cutoff);
-}
-
 /** "3h 05m" */
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
@@ -109,6 +120,11 @@ export function toDateInput(t: number): string {
 export function toTimeInput(t: number): string {
   const d = new Date(t);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Value for an <input type="datetime-local">. */
+export function toDatetimeInput(t: number): string {
+  return `${toDateInput(t)}T${toTimeInput(t)}`;
 }
 
 export function fromInputs(date: string, time: string): number {

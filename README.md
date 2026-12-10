@@ -8,9 +8,13 @@ A free time tracker for working across several projects. Sign in and your hours 
 
 - One-click sign-in with Google
 - One-click start/stop timer for each project, plus manual entry and editing
+- Continue a past entry with one click, or fix the start time when you forgot to press Start
+- A reminder when a timer has been running for over 8 hours, with an easy way to stop it at the right time
+- The running time shows in the browser tab
 - Notes on every entry
-- Today and this-week totals at a glance
-- Reports for this week, this month, 6 months, 12 months or a custom range
+- Weekly hour goals per project, with progress bars
+- Today and this-week totals, compared with last week
+- Reports for this week, this month, 6 months, 12 months or a custom range, compared with the period before
 - Charts of hours per project and over time
 - CSV export
 - Light and dark mode, on desktop and phone
@@ -21,7 +25,7 @@ A free time tracker for working across several projects. Sign in and your hours 
 2. Add a project and press **Start**. Press **Stop** when you're done.
 3. Open **Reports** to see where your time went, or to export a CSV.
 
-Entries older than 12 months are deleted automatically, so export anything you want to keep.
+Your data is kept until you delete it. **Delete my account** at the bottom of the app removes your account and everything in it.
 
 ## Your data
 
@@ -34,7 +38,7 @@ You need free [Supabase](https://supabase.com) and GitHub accounts.
 ### 1. Database
 
 1. Create a Supabase project.
-2. In **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+2. In **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. Run it again after updating the app; it is safe to repeat.
 3. In [`src/supabase.ts`](src/supabase.ts), replace the project URL and publishable key with yours.
 4. In **Authentication → URL Configuration**, set the **Site URL** to your app's address and add it under **Redirect URLs**. For local development, also add `http://localhost:5173/`.
 5. Under **Authentication → Sign In / Providers**, turn off the **Email** provider, since the app only uses Google.
