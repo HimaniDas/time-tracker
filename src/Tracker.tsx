@@ -97,7 +97,8 @@ export function Tracker({ data, now, apply }: Props) {
         <Stat label="Active projects" value={String(active.length)} />
       </div>
 
-      <section className="card">
+      <div className="dash">
+      <section className="card dash-projects">
         <h2>Projects</h2>
         {active.length === 0 && <p className="muted">Add your first project below, then press Start.</p>}
         <ul className="list">
@@ -137,8 +138,9 @@ export function Tracker({ data, now, apply }: Props) {
         )}
       </section>
 
+      <aside className="dash-side">
       {projects.length > 0 && (
-        <section className="card">
+        <section className="card dash-manual">
           <h2>{editing ? 'Edit entry' : 'Add time manually'}</h2>
           <EntryForm
             key={editing?.id ?? 'new'}
@@ -154,7 +156,10 @@ export function Tracker({ data, now, apply }: Props) {
         </section>
       )}
 
-      <section className="card">
+      <WeekDays data={data} projects={projects} now={now} />
+      </aside>
+
+      <section className="card dash-history">
         <h2>History</h2>
         {history.length === 0 && <p className="muted">No entries yet.</p>}
         <ul className="list">
@@ -181,7 +186,51 @@ export function Tracker({ data, now, apply }: Props) {
         </ul>
         {history.length > shown && <button onClick={() => setShown(shown + 50)}>Show more</button>}
       </section>
+      </div>
     </>
+  );
+}
+
+/** Hours per day of the current week, stacked by project. */
+function WeekDays({ data, projects, now }: { data: Data; projects: Project[]; now: number }) {
+  const monday = startOfWeek(now);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const from = addDays(monday, i);
+    const totals = totalsByProject(data.entries, { from, to: addDays(from, 1) }, now);
+    return { from, totals, sum: [...totals.values()].reduce((a, b) => a + b, 0) };
+  });
+  const peak = Math.max(HOUR, ...days.map((d) => d.sum));
+  const total = days.reduce((a, d) => a + d.sum, 0);
+  const worked = days.filter((d) => d.sum > 0).length;
+  const today = startOfDay(now);
+
+  return (
+    <section className="card dash-week">
+      <h2>This week</h2>
+      <div className="week" role="list">
+        {days.map((d) => (
+          <div
+            key={d.from}
+            role="listitem"
+            className={`week-day${d.from === today ? ' today' : ''}`}
+            title={`${new Date(d.from).toLocaleDateString(undefined, { weekday: 'long' })}: ${formatDuration(d.sum)}`}
+          >
+            <span className="small muted num">{d.sum ? formatDuration(d.sum) : ''}</span>
+            <span className="week-track">
+              <span className="week-bar" style={{ height: `${(d.sum / peak) * 100}%` }}>
+                {projects.filter((p) => d.totals.has(p.id)).map((p) => (
+                  <span key={p.id} style={{ flexGrow: d.totals.get(p.id), background: colorVar(p.color) }} />
+                ))}
+              </span>
+            </span>
+            <span className="small">{new Date(d.from).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+          </div>
+        ))}
+      </div>
+      <p className="muted small week-foot">
+        {worked ? `Average ${formatDuration(total / worked)} on the ${worked} day${worked === 1 ? '' : 's'} you worked` : 'No time recorded this week yet.'}
+      </p>
+    </section>
   );
 }
 

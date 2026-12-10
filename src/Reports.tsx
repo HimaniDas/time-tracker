@@ -64,6 +64,7 @@ export function Reports({ data, now }: { data: Data; now: number }) {
       </div>
       {!valid && <p className="error" role="alert">Choose a start date on or before the end date.</p>}
 
+      <div className="report-top">
       <section className="card total">
         <div className="muted small">Total time</div>
         <div className="hero">{formatDuration(total)}</div>
@@ -74,8 +75,7 @@ export function Reports({ data, now }: { data: Data; now: number }) {
         )}
       </section>
 
-      {total === 0 ? <p className="muted">No time recorded in this period.</p> : (
-        <>
+      {total > 0 && (
           <section className="card">
             <h2>Hours per project</h2>
             <table className="bars">
@@ -96,9 +96,11 @@ export function Reports({ data, now }: { data: Data; now: number }) {
               </tbody>
             </table>
           </section>
-          <TimeChart data={data} projects={rows} range={range} now={now} />
-        </>
       )}
+      </div>
+      {total === 0
+        ? <p className="muted">No time recorded in this period.</p>
+        : <TimeChart data={data} projects={rows} range={range} now={now} />}
     </>
   );
 }
