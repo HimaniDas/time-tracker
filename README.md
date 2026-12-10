@@ -6,7 +6,7 @@ A free time tracker for working across several projects. Sign in and your hours 
 
 ## Features
 
-- Sign in with Google, or with email and password
+- One-click sign-in with Google
 - One-click start/stop timer for each project, plus manual entry and editing
 - Notes on every entry
 - Today and this-week totals at a glance
@@ -37,9 +37,9 @@ You need free [Supabase](https://supabase.com) and GitHub accounts.
 2. In **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
 3. In [`src/supabase.ts`](src/supabase.ts), replace the project URL and publishable key with yours.
 4. In **Authentication → URL Configuration**, set the **Site URL** to your app's address and add it under **Redirect URLs**. For local development, also add `http://localhost:5173/`.
-5. For email sign-up without a confirmation email, turn off **Confirm email** under **Authentication → Sign In / Providers**.
+5. Under **Authentication → Sign In / Providers**, turn off the **Email** provider, since the app only uses Google.
 
-### 2. Google sign-in (optional)
+### 2. Google sign-in
 
 1. In [Google Cloud](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**.
    - Authorised JavaScript origin: `https://<your-username>.github.io`
@@ -47,7 +47,7 @@ You need free [Supabase](https://supabase.com) and GitHub accounts.
 2. In Supabase, open **Authentication → Sign In / Providers → Google**, enable it, and paste the client ID and secret.
 3. To let anyone sign in, add your home page and privacy policy links under **Branding** in Google Cloud, then publish the app under **Audience**.
 
-The Google button appears in the app once the provider is enabled. Edit [`public/privacy.html`](public/privacy.html) so it describes your copy.
+Edit [`public/privacy.html`](public/privacy.html) so it describes your copy.
 
 ### 3. Deploy
 

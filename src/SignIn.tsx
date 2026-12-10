@@ -1,62 +1,27 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { googleEnabled, supabase } from './supabase';
+import { useState } from 'react';
+import { supabase } from './supabase';
 
 export function SignIn() {
-  const [creating, setCreating] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [google, setGoogle] = useState(false);
-
-  useEffect(() => {
-    googleEnabled().then(setGoogle);
-  }, []);
+  const [error, setError] = useState('');
 
   const signInWithGoogle = async () => {
-    setMessage('');
+    setError('');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       // Come back to this page, including the /time-tracker/ path.
       options: { redirectTo: window.location.origin + window.location.pathname },
     });
-    if (error) setMessage(error.message);
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setMessage('');
-    const credentials = { email: email.trim(), password };
-    const { data, error } = creating
-      ? await supabase.auth.signUp(credentials)
-      : await supabase.auth.signInWithPassword(credentials);
-    setBusy(false);
-    if (error) setMessage(error.message);
-    else if (!data.session) setMessage('Check your email to confirm your account, then sign in.');
+    if (error) setError(error.message);
   };
 
   return (
     <main className="signin card">
       <h1>⏱️ Time Tracker</h1>
-      <p className="muted">{creating ? 'Create an account to start tracking.' : 'Sign in to see your projects and hours.'}</p>
-      {google && (
-        <>
-          <button className="google" onClick={signInWithGoogle}>
-            <GoogleLogo />Continue with Google
-          </button>
-          <div className="divider">or use email</div>
-        </>
-      )}
-      <form onSubmit={submit}>
-        <input type="email" aria-label="Email" placeholder="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input type="password" aria-label="Password" placeholder="Password" autoComplete={creating ? 'new-password' : 'current-password'} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="primary" disabled={busy}>{creating ? 'Create account' : 'Sign in'}</button>
-      </form>
-      {message && <p className="error" role="alert">{message}</p>}
-      <button className="ghost" onClick={() => { setCreating(!creating); setMessage(''); }}>
-        {creating ? 'I already have an account' : 'New here? Create an account'}
+      <p className="muted">Sign in to see your projects and hours.</p>
+      <button className="google" onClick={signInWithGoogle}>
+        <GoogleLogo />Continue with Google
       </button>
+      {error && <p className="error" role="alert">{error}</p>}
       <p className="small"><a className="muted" href="./privacy.html">Privacy policy</a></p>
     </main>
   );

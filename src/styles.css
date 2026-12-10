@@ -31,9 +31,6 @@ h2 { font-size: 16px; margin: 0 0 14px; letter-spacing: -0.01em; }
 .account { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .signin { max-width: 380px; margin: 12vh auto; padding: 28px; text-align: center; }
 .google { display: flex; width: 100%; gap: 10px; align-items: center; justify-content: center; }
-.divider { display: flex; gap: 10px; align-items: center; margin: 14px 0; color: var(--muted); font-size: 13px; }
-.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
-.signin form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 @media (max-width: 420px) { .signin { margin: 6vh 16px; } }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
