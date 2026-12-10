@@ -57,6 +57,7 @@ export function SignIn() {
       <button className="ghost" onClick={() => { setCreating(!creating); setMessage(''); }}>
         {creating ? 'I already have an account' : 'New here? Create an account'}
       </button>
+      <p className="small"><a className="muted" href="./privacy.html">Privacy policy</a></p>
     </main>
   );
 }
