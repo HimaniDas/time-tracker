@@ -22,7 +22,7 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 h1 { font-size: 20px; margin: 0; }
 h2 { font-size: 16px; margin: 0 0 10px; }
 nav { display: flex; gap: 4px; }
-.account { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.account { margin-left: auto; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .spread { justify-content: space-between; }
@@ -37,7 +37,6 @@ button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 button.primary, button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { color: var(--danger); }
-.signin { max-width: 380px; margin: 15vh auto; text-align: center; }
 .timer { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-color: var(--accent); }
 .timer input { flex: 1; min-width: 180px; }
 .clock { font-size: 28px; font-variant-numeric: tabular-nums; }
