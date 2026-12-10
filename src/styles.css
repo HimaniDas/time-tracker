@@ -132,3 +132,10 @@ thead th { color: var(--muted); border-bottom: 1px solid var(--grid); }
 .footer a { color: inherit; }
 button.link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
 button.link:hover { background: none; color: var(--danger); }
+
+/* Confirmation after every action */
+.toast { position: fixed; left: 50%; bottom: 24px; z-index: 10; display: flex; gap: 12px; align-items: center; max-width: calc(100% - 32px); padding: 11px 12px 11px 18px; border-radius: 12px; background: var(--text); color: var(--page); font-weight: 500; box-shadow: 0 12px 32px -8px rgba(0,0,0,0.35); transform: translateX(-50%); animation: toast-in .2s ease-out; }
+.toast.error { background: var(--danger); color: #fff; }
+.toast-close { padding: 0 6px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; opacity: .7; }
+.toast-close:hover:not(:disabled) { background: none; opacity: 1; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }

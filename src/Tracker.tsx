@@ -11,7 +11,7 @@ import type { Data, Entry, Project } from './types';
 /** A timer running longer than this was probably forgotten. */
 const LONG_RUN = 8 * HOUR;
 
-interface Props { data: Data; now: number; apply: (c: Change) => void }
+interface Props { data: Data; now: number; apply: (c: Change, message?: string) => void }
 
 export function Tracker({ data, now, apply }: Props) {
   const [name, setName] = useState('');
@@ -32,23 +32,28 @@ export function Tracker({ data, now, apply }: Props) {
   const history = data.entries.filter((e) => e.end !== null).sort((a, b) => b.start - a.start);
 
   const stopped = () => running.map((e) => ({ ...e, end: Date.now() }));
+  const nameOf = (projectId: string) => byId.get(projectId)?.name ?? 'Deleted project';
+  const stoppedMessage = (e: Entry) => `Stopped ${nameOf(e.projectId)} · ${formatDuration(Date.now() - e.start)}`;
 
   // Only one timer runs at a time: starting a project stops the current one.
-  const start = (projectId: string, note = '') =>
-    apply({ entries: [...stopped(), { id: crypto.randomUUID(), projectId, start: Date.now(), end: null, note }] });
+  const start = (projectId: string, note = '', verb = 'Started') =>
+    apply(
+      { entries: [...stopped(), { id: crypto.randomUUID(), projectId, start: Date.now(), end: null, note }] },
+      `${verb} ${nameOf(projectId)}`,
+    );
 
   const addProject = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     const used = new Set(data.projects.map((p) => p.color));
     const color = [0, 1, 2, 3, 4, 5, 6, 7].find((c) => !used.has(c)) ?? 8;
-    apply({ projects: [{ id: crypto.randomUUID(), name: name.trim(), color, archived: false, weeklyGoal: null }] });
+    apply({ projects: [{ id: crypto.randomUUID(), name: name.trim(), color, archived: false, weeklyGoal: null }] }, `Added project "${name.trim()}"`);
     setName('');
   };
 
   const rename = (p: Project) => {
     const next = window.prompt('Project name', p.name)?.trim();
-    if (next) apply({ projects: [{ ...p, name: next }] });
+    if (next && next !== p.name) apply({ projects: [{ ...p, name: next }] }, `Renamed to "${next}"`);
   };
 
   const setGoal = (p: Project) => {
@@ -60,13 +65,14 @@ export function Tracker({ data, now, apply }: Props) {
       window.alert('Enter a number of hours between 0 and 168.');
       return;
     }
-    apply({ projects: [{ ...p, weeklyGoal: input.trim() ? Math.round(hours * 60) : null }] });
+    const goal = input.trim() ? Math.round(hours * 60) : null;
+    apply({ projects: [{ ...p, weeklyGoal: goal }] }, goal ? `Goal for ${p.name}: ${formatDuration(goal * 60_000)} per week` : `Goal removed from ${p.name}`);
   };
 
   const remove = (p: Project) => {
     const mine = data.entries.filter((e) => e.projectId === p.id);
     if (window.confirm(`Delete "${p.name}" and its ${mine.length} time entries? This cannot be undone.`)) {
-      apply({ deleteProjects: [p.id], deleteEntries: mine.map((e) => e.id) });
+      apply({ deleteProjects: [p.id], deleteEntries: mine.map((e) => e.id) }, `Deleted "${p.name}"`);
     }
   };
 
@@ -78,8 +84,8 @@ export function Tracker({ data, now, apply }: Props) {
           entry={e}
           project={byId.get(e.projectId)}
           now={now}
-          save={(entry) => apply({ entries: [entry] })}
-          discard={() => window.confirm('Discard this timer? Its time will not be saved.') && apply({ deleteEntries: [e.id] })}
+          save={(entry, message) => apply({ entries: [entry] }, message)}
+          discard={() => window.confirm('Discard this timer? Its time will not be saved.') && apply({ deleteEntries: [e.id] }, 'Timer discarded')}
         />
       ))}
 
@@ -103,11 +109,11 @@ export function Tracker({ data, now, apply }: Props) {
               </span>
               <span className="muted num">{formatDuration(today.get(p.id) ?? 0)} today · {formatDuration(week.get(p.id) ?? 0)} week</span>
               {running.some((e) => e.projectId === p.id)
-                ? <button onClick={() => apply({ entries: stopped() })}>Stop</button>
+                ? <button onClick={() => apply({ entries: stopped() }, stoppedMessage(running[0]))}>Stop</button>
                 : <button className="primary" onClick={() => start(p.id)}>Start</button>}
               <button className="ghost" onClick={() => rename(p)}>Rename</button>
               <button className="ghost" onClick={() => setGoal(p)}>Goal</button>
-              <button className="ghost" onClick={() => apply({ projects: [{ ...p, archived: true }], entries: stopped().filter((e) => e.projectId === p.id) })}>Archive</button>
+              <button className="ghost" onClick={() => apply({ projects: [{ ...p, archived: true }], entries: stopped().filter((e) => e.projectId === p.id) }, `Archived "${p.name}"`)}>Archive</button>
             </li>
           ))}
         </ul>
@@ -122,7 +128,7 @@ export function Tracker({ data, now, apply }: Props) {
               {archived.map((p) => (
                 <li key={p.id}>
                   <span className="grow"><Dot project={p} />{p.name}</span>
-                  <button onClick={() => apply({ projects: [{ ...p, archived: false }] })}>Restore</button>
+                  <button onClick={() => apply({ projects: [{ ...p, archived: false }] }, `Restored "${p.name}"`)}>Restore</button>
                   <button className="danger" onClick={() => remove(p)}>Delete</button>
                 </li>
               ))}
@@ -139,7 +145,10 @@ export function Tracker({ data, now, apply }: Props) {
             entry={editing}
             projects={editing ? projects : active}
             now={now}
-            onSave={(entry) => { apply({ entries: [entry] }); setEditing(null); }}
+            onSave={(entry) => {
+              apply({ entries: [entry] }, editing ? 'Entry updated' : `Added ${formatDuration(entry.end! - entry.start)} to ${nameOf(entry.projectId)}`);
+              setEditing(null);
+            }}
             onCancel={() => setEditing(null)}
           />
         </section>
@@ -162,10 +171,10 @@ export function Tracker({ data, now, apply }: Props) {
                 </span>
                 <strong className="num">{formatDuration(e.end! - e.start)}</strong>
                 {project && !project.archived && (
-                  <button className="ghost" title="Start a new timer with the same project and note" onClick={() => start(e.projectId, e.note)}>▶ Continue</button>
+                  <button className="ghost" title="Start a new timer with the same project and note" onClick={() => start(e.projectId, e.note, 'Continued')}>▶ Continue</button>
                 )}
                 <button className="ghost" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
-                <button className="ghost danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] })}>Delete</button>
+                <button className="ghost danger" onClick={() => window.confirm('Delete this entry?') && apply({ deleteEntries: [e.id] }, 'Entry deleted')}>Delete</button>
               </li>
             );
           })}
@@ -180,7 +189,7 @@ interface TimerProps {
   entry: Entry;
   project?: Project;
   now: number;
-  save: (e: Entry) => void;
+  save: (e: Entry, message?: string) => void;
   discard: () => void;
 }
 
@@ -213,7 +222,7 @@ function RunningTimer({ entry, project, now, save, discard }: TimerProps) {
     if (!startText || startText === toTimeInput(entry.start)) return;
     let start = fromInputs(toDateInput(Date.now()), startText);
     if (start > Date.now()) start = addDays(start, -1);
-    save({ ...entry, note, start });
+    save({ ...entry, note, start }, `Start time changed to ${toTimeInput(start)}`);
   };
 
   const stopEarlier = () => {
@@ -222,7 +231,7 @@ function RunningTimer({ entry, project, now, save, discard }: TimerProps) {
       setProblem('Choose a time after the timer started and not in the future.');
       return;
     }
-    save({ ...entry, note, end });
+    save({ ...entry, note, end }, `Stopped at ${toTimeInput(end)} · ${formatDuration(end - entry.start)}`);
   };
 
   return (
@@ -252,7 +261,7 @@ function RunningTimer({ entry, project, now, save, discard }: TimerProps) {
         onChange={(e) => setNote(e.target.value)}
         onBlur={saveNote}
       />
-      <button className="primary" onClick={() => save({ ...entry, note, end: Date.now() })}>Stop</button>
+      <button className="primary" onClick={() => save({ ...entry, note, end: Date.now() }, `Stopped ${project?.name ?? 'timer'} · ${formatDuration(Date.now() - entry.start)}`)}>Stop</button>
 
       {!kept && now - entry.start > LONG_RUN && (
         <div className="forgot" role="alert">
@@ -312,8 +321,8 @@ interface FormProps {
 function EntryForm({ entry, projects, now, onSave, onCancel }: FormProps) {
   const [projectId, setProjectId] = useState(entry?.projectId ?? '');
   const [date, setDate] = useState(toDateInput(entry?.start ?? now));
-  const [from, setFrom] = useState(entry ? toTimeInput(entry.start) : '09:00');
-  const [to, setTo] = useState(entry?.end ? toTimeInput(entry.end) : '10:00');
+  const [from, setFrom] = useState(entry ? toTimeInput(entry.start) : '00:00');
+  const [to, setTo] = useState(entry?.end ? toTimeInput(entry.end) : '00:00');
   const [note, setNote] = useState(entry?.note ?? '');
   const [error, setError] = useState('');
   const selected = projects.some((p) => p.id === projectId) ? projectId : (projects[0]?.id ?? '');
@@ -325,10 +334,13 @@ function EntryForm({ entry, projects, now, onSave, onCancel }: FormProps) {
       && from === toTimeInput(entry.start) && to === toTimeInput(entry.end);
     const span = unchanged ? { start: entry.start, end: entry.end! } : manualSpan(date, from, to);
     if (!selected) return setError('Choose a project.');
-    if (!span) return setError('Enter a date, and start and end times that differ.');
+    if (!span) return setError('Enter a start and an end time.');
     if (span.end > Date.now()) return setError('That time is in the future.');
     setError('');
     onSave({ id: entry?.id ?? crypto.randomUUID(), projectId: selected, note: note.trim(), ...span });
+    // Clear the form, so pressing Add again cannot save the same time twice.
+    setFrom('00:00');
+    setTo('00:00');
     setNote('');
   };
 

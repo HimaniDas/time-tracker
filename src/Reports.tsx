@@ -13,7 +13,7 @@ const RANGES: [RangeKey, string][] = [
 ];
 
 export function Reports({ data, now }: { data: Data; now: number }) {
-  const [key, setKey] = useState<RangeKey>('month');
+  const [key, setKey] = useState<RangeKey>('week');
   const [from, setFrom] = useState(toDateInput(presetRange('month', now).from));
   const [to, setTo] = useState(toDateInput(now));
 

@@ -35,20 +35,30 @@ function Main({ userId, email }: { userId: string; email?: string }) {
     return saved.projects.length ? saved : null;
   });
   const [uploading, setUploading] = useState(false);
+  const [toast, setToast] = useState<{ text: string; error: boolean; id: number } | null>(null);
+
+  const notify = (text: string, error = false) => setToast({ text, error, id: Date.now() });
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), toast.error ? 6000 : 2500);
+    return () => clearTimeout(id);
+  }, [toast]);
 
   const upload = () => {
     setUploading(true);
     store.apply(localData!)
-      .then(() => { clearLocal(); setLocalData(null); })
-      .catch((e: Error) => setError(`Upload failed: ${e.message}`))
+      .then(() => { clearLocal(); setLocalData(null); notify('Your browser data was uploaded'); })
+      .catch((e: Error) => notify(`Upload failed: ${e.message}`, true))
       .finally(() => setUploading(false));
   };
 
   useEffect(() => store.subscribe(setData, (e) => setError(e.message)), [store]);
 
-  const apply = (change: Change) => {
-    setError('');
-    store.apply(change).catch((e: Error) => setError(`Could not save: ${e.message}`));
+  /** Saves a change, then confirms it with a toast. */
+  const apply = (change: Change, message?: string) => {
+    store.apply(change)
+      .then(() => message && notify(message))
+      .catch((e: Error) => notify(`Could not save: ${e.message}`, true));
   };
 
   const running = data?.entries.find((e) => e.end === null);
@@ -78,7 +88,7 @@ function Main({ userId, email }: { userId: string; email?: string }) {
     const answer = window.prompt('This permanently deletes your account and all your projects and time entries. Type DELETE to confirm.');
     if (answer?.trim().toUpperCase() !== 'DELETE') return;
     const { error } = await supabase.rpc('delete_my_account');
-    if (error) return setError(`Could not delete your account: ${error.message}`);
+    if (error) return notify(`Could not delete your account: ${error.message}`, true);
     await supabase.auth.signOut({ scope: 'local' });
   };
 
@@ -111,6 +121,12 @@ function Main({ userId, email }: { userId: string; email?: string }) {
           <button className="link" onClick={deleteAccount}>Delete my account</button>
         </footer>
       </main>
+      {toast && (
+        <div key={toast.id} className={`toast${toast.error ? ' error' : ''}`} role={toast.error ? 'alert' : 'status'}>
+          {toast.error ? '⚠ ' : '✓ '}{toast.text}
+          <button className="toast-close" aria-label="Dismiss" onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
     </>
   );
 }
