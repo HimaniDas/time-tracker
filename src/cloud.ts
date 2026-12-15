@@ -57,7 +57,7 @@ export function cloudStore(userId: string): Store {
       if (started !== version) return;
       data = next;
       listener?.(next);
-    }).catch((e: Error) => fail(new Error(`Could not load your data: ${e.message}`)));
+    }).catch((e: Error) => fail(new Error(`Could not load your data: ${/timed out|TimeoutError/.test(e.message) ? 'the server did not answer. Check your connection.' : e.message}`)));
 
   return {
     subscribe(onData, onError) {

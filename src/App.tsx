@@ -19,9 +19,25 @@ export function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (session === undefined) return <main><p>Loading…</p></main>;
+  if (session === undefined) return <main><Loading /></main>;
   if (!session) return <SignIn />;
   return <Main key={session.user.id} userId={session.user.id} email={session.user.email} />;
+}
+
+/** Says so when loading is slow, and offers a way out. */
+function Loading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(id);
+  }, []);
+  if (!slow) return <p>Loading…</p>;
+  return (
+    <div className="card row" role="status">
+      <span className="grow">This is taking longer than usual. Still trying…</span>
+      <button onClick={() => window.location.reload()}>Reload</button>
+    </div>
+  );
 }
 
 function Main({ userId, email }: { userId: string; email?: string }) {
@@ -53,7 +69,7 @@ function Main({ userId, email }: { userId: string; email?: string }) {
       .finally(() => setUploading(false));
   };
 
-  useEffect(() => store.subscribe(setData, (e) => setError(e.message)), [store]);
+  useEffect(() => store.subscribe((d) => { setData(d); setError(''); }, (e) => setError(e.message)), [store]);
 
   /** Saves a change, then confirms it with a toast. */
   const apply = (change: Change, message?: string) => {
@@ -107,14 +123,19 @@ function Main({ userId, email }: { userId: string; email?: string }) {
         </div>
       </header>
       <main>
-        {error && <p className="error card" role="alert">{error}</p>}
+        {error && (
+          <div className="card row" role="alert">
+            <span className="error grow">{error}</span>
+            <button onClick={() => window.location.reload()}>Try again</button>
+          </div>
+        )}
         {data && localData && (
           <div className="card row">
             <span className="grow">This browser has time data that isn't in your account yet.</span>
             <button className="primary" disabled={uploading} onClick={upload}>Upload it to my account</button>
           </div>
         )}
-        {!data ? !error && <p>Loading…</p>
+        {!data ? !error && <Loading />
           : tab === 'track' ? <Tracker data={data} now={now} apply={apply} />
           : <Reports data={data} now={now} />}
         <footer className="footer small muted">
